@@ -21,3 +21,21 @@ The compiler validates `app.json.tabBar`, the Android host independently validat
 **Rationale:** Route validation, lifecycle semantics, cache behavior, and transaction atomicity are platform contracts. They can be tested without committing to a renderer-specific navigation UI.
 
 **Consequences:** Native TabBar rendering remains deferred. It must consume the existing manifest snapshot and selected-tab semantics instead of redefining routing behavior.
+
+## ADR-003: WXML Components Resolve to Same-Page Lexical Tokens
+
+**Status:** Accepted on 2026-08-05
+
+The compiler resolves `component:<kebab-name>` to the corresponding PascalCase
+`Component()` token declared in the same page script. For example,
+`component:status-badge` compiles to `StatusBadge`; attributes become immutable
+parent-provided props and `wx:key` remains the VNode key. Component tags require
+an explicit closing tag and reject non-whitespace children with `WXML005`.
+
+**Rationale:** Page scripts and their generated `render()` function already
+share a bundle scope. Lexical tokens preserve that boundary without adding a
+global component registry, cross-page registration order, or renderer changes.
+
+**Consequences:** Slots, `template` / `is` / `use`, dynamic component selection,
+and custom component events remain deferred. The compiler and runtime must keep
+the kebab-to-PascalCase mapping and child rejection behavior compatible.

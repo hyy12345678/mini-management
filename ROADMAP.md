@@ -56,7 +56,7 @@
 - ✅ `dev` 基于 `__dirname` 监听 `pages/` 与源 `app.json`，变更后重新构建并同步。
 - ✅ `dist/app.json` 写入实际选定的 `entryPage`。
 - ✅ render 注入使用 Acorn AST 定位顶层 `Page({ ... })`，保留调用前后的语句，并拒绝语法错误、多个 Page 注册或非对象配置。
-- ✅ `npm test` 通过 Node 内置 runner 覆盖 WXML 条件/循环/错误边界/自动 scope wrapper/事件属性、WXSS rpx/scope、bundle manifest/render 注入，以及真实 renderer DOM 的 patch/事件回归。
+- ✅ `npm test` 通过 Node 内置 runner 覆盖 WXML 条件/循环/错误边界/自动 scope wrapper/事件属性、同页 Component token 的 props/key/children 诊断及 runtime 集成、WXSS rpx/scope、bundle manifest/render 注入，以及真实 renderer DOM 的 patch/事件回归。
 
 **P0 - 正确性与可用性**:
 
@@ -64,7 +64,7 @@
 **P1 - 工具链完善**:
 
 - ✅ **WXSS 处理链路**：已使用 PostCSS、selector/value AST、autoprefixer、受限 `@import` 和 SourceMap；仍待 Android WebView DevTools 手工确认映射。
-- ⬜ **扩展自动化测试**：补充 WXML 非法输入与多根节点、复杂 WXSS、runtime patch/事件回传及 Android 集成覆盖。
+- ◐ **扩展自动化测试**：WXML 非法输入/多根节点、复杂 WXSS、runtime patch/事件回传和 WXML Component token 到 runtime 展开已有覆盖；Android 集成覆盖仍待补充。
 - ⬜ **端到端热更新验证**：修复 watcher 后，验证源码修改 -> 编译 -> assets 同步 -> Android WebView 刷新的完整路径及延迟。
 
 **P2 - 语言能力**:
@@ -187,7 +187,7 @@
 - ✅ 已实现受限表达式语法。
 	- 使用 Acorn 解析并基于白名单 AST 重新生成表达式，不会将 `{{ expression }}` 原样写入 V8。
 	- 已支持路径、字面量、`!`/正负号、算术/比较/逻辑运算及三元表达式；函数调用、赋值、计算属性和 `__proto__` / `constructor` / `prototype` 会以 `WXML004` 拒绝。
-	- 已有正向 render 与拒绝用例测试；bundler 会将 WXML001-WXML004 诊断标为相对 `.wxml` 路径和精确行列。
+	- 已有正向 render 与拒绝用例测试；bundler 会将 WXML001-WXML005 诊断标为相对 `.wxml` 路径和精确行列。
 
 - ◐ WXML 组件标签已支持 `component:<kebab-name>` 到同页 PascalCase token 的映射、props 与 `wx:key`；children 会以 `WXML005` 拒绝，避免静默丢弃。
 - ⬜ slots、template/is/use 与自定义事件需在组件作用域/事件契约明确后实现；不要在没有这些模型时实现模板复用。
