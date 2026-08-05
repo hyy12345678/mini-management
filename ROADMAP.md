@@ -7,9 +7,9 @@
 ## 当前结论
 
 - 两个项目已连通为一条可运行的 WebView 渲染链路：WXML/WXSS/页面 JS 经 `mini-compiler` 打包并同步到 Android assets，V8 执行业务逻辑，WebView 负责 HTML、CSS 与增量 patch 渲染。
-- 当前实现仍是原型阶段。Phase 1 已基本完成；Phase 2 已具备 VNode、keyed diff、App 与 runtime-only Component，WXML 组件标签仍未实现；Phase 3 已覆盖常用 WXML/WXSS 编译链路，仍待设备 DevTools 验收；Phase 4 未开始；Phase 5 已具备事务化路由、TabBar 路由缓存、storage/request/UI/device/network API。
+- 当前实现仍是原型阶段。Phase 1 已基本完成；Phase 2 已具备 VNode、keyed diff、App、runtime-only Component 与最小 WXML 组件标签，slots/template/custom events 仍未实现；Phase 3 已覆盖常用 WXML/WXSS 编译链路，仍待设备 DevTools 验收；Phase 4 未开始；Phase 5 已具备事务化路由、TabBar 路由缓存、storage/request/UI/device/network API。
 - `npm run build` 已验证成功：生成 `app-service.js`、`app.css`、`app.json` 和 3 个页面脚本，并同步到 `MiniFramework/app/src/main/assets/app/`。demo 将 index/second 配置为 tab，并以 detail 验证 transient stack。
-- `npm test` 目前有 59 项 Node 内置测试，覆盖 WXML/WXSS、bundle、JS runtime，以及基于 jsdom 执行真实 `renderer.html` 的 DOM 回归（HTML、CSS、keyed move、事件与 longtap 取消）；手工设备验证仍待统一执行。PostCSS WXSS 流水线、受限 `@import` 和 SourceMap 产物已实现，DevTools 映射仍待手工确认。
+- `npm test` 目前有 61 项 Node 内置测试，覆盖 WXML/WXSS、bundle、JS runtime，以及基于 jsdom 执行真实 `renderer.html` 的 DOM 回归（HTML、CSS、keyed move、事件与 longtap 取消）；其中 WXML 组件标签还会与真实 framework runtime 一起执行。手工设备验证仍待统一执行。PostCSS WXSS 流水线、受限 `@import` 和 SourceMap 产物已实现，DevTools 映射仍待手工确认。
 
 ## 已实现能力
 
@@ -38,7 +38,7 @@
 
 **尚未完成或需修正**:
 
-- ◐ App 与 runtime-only Component、properties、observers 和组件生命周期已实现；WXML 组件标签、slots/template 与自定义事件仍待设计。
+- ◐ App 与 runtime-only Component、properties、observers 和组件生命周期已实现；WXML 已支持引用同页 `Component()` token 的最小组件标签、props 和 `wx:key`。slots/template 与自定义事件仍待设计。
 - ✅ `getCurrentPages()` 返回当前可见 route/options 栈快照；路由参数、`reLaunch`、缓存式 `switchTab` 与 WebView TabBar shell 已实现。转场动画仍未实现。
 - ◐ Diff 在新旧 sibling key 均唯一时使用 keyed move；重复或缺失 key 保持 index diff。
 - ✅ `framework.js` 已移除 `render()` 返回 HTML 字符串的 Phase 1 fallback。
@@ -189,7 +189,8 @@
 	- 已支持路径、字面量、`!`/正负号、算术/比较/逻辑运算及三元表达式；函数调用、赋值、计算属性和 `__proto__` / `constructor` / `prototype` 会以 `WXML004` 拒绝。
 	- 已有正向 render 与拒绝用例测试；bundler 会将 WXML001-WXML004 诊断标为相对 `.wxml` 路径和精确行列。
 
-- ⬜ template/is/use 在 Component 设计确定后再做；不要在没有组件作用域模型时实现模板复用。
+- ◐ WXML 组件标签已支持 `component:<kebab-name>` 到同页 PascalCase token 的映射、props 与 `wx:key`；children 会以 `WXML005` 拒绝，避免静默丢弃。
+- ⬜ slots、template/is/use 与自定义事件需在组件作用域/事件契约明确后实现；不要在没有这些模型时实现模板复用。
 
 ### Milestone 4：Renderer/Runtime 稳定性（P1，Phase 2）
 
@@ -216,7 +217,7 @@
 - ✅ 已实现最小 App 与 runtime-only Component。
 	- `App()` 仅可注册一次，`getApp()` 暴露 `globalData`；首次 entry Page 依次触发 `App.onLaunch`、Page 生命周期、首屏 render、`App.onShow`，页面 reLaunch 不会重复触发 App show。
 	- `Component()` 返回供 `h(Token, props)` 使用的 token；实例支持只读 typed properties、property/multi-property observers、隔离 data、内部 setData、created/attached/ready/detached、keyed reorder 复用，以及绑定到 component methods 的 delegated event。组件展开为标准 VNode，不改变 renderer patch/event 协议。
-	- WXML component tags、slots/template 与自定义 `triggerEvent` 仍待专门的 compiler/事件契约设计。
+	- WXML 已可将 `component:<kebab-name>` 编译为同页 `Component()` token，并传递 props/`wx:key`；children、slots/template 与自定义 `triggerEvent` 仍待专门的事件契约设计。
 	- Android `Activity.onResume/onPause` 现会转发为 App host show/hide 生命周期；entry 的初始 show 与重复宿主回调会去重。
 - ◐ 已建立 API 模块契约与 storage v1。
 	- `MiniFramework/docs/api-module-contract.md` 定义 request/response Promise 规则、错误码与 JSON 边界；`mini.storage` 支持 `get/set/remove/clear`，Android 端使用私有 SharedPreferences，VM 覆盖 resolve/reject bridge contract。
@@ -247,6 +248,6 @@
 
 - 可重复运行：在 `mini-compiler/` 下执行 `npm run build`。
 - 已验证产物：3 个应用级文件 + 3 个页面脚本同步至 Android assets。
-- 已验证测试：`npm test` 59/59 通过（编译器 + framework runtime + renderer 静态契约 + jsdom DOM 回归，覆盖 HTML/CSS、六类 patch、keyed move、冒泡/catch、dataset、longtap click 抑制、复杂 WXSS scope 与受限 import、storage/request/UI/device/network/router bridge、tabBar manifest/runtime config、TabBar shell 渲染/点击、`switchTab` 缓存/无副作用切换、App host lifecycle）。
+- 已验证测试：`npm test` 61/61 通过（编译器 + framework runtime + renderer 静态契约 + jsdom DOM 回归，覆盖 HTML/CSS、六类 patch、keyed move、冒泡/catch、dataset、longtap click 抑制、复杂 WXSS scope 与受限 import、WXML 组件标签 token/props/key/children 诊断及其 runtime 集成、storage/request/UI/device/network/router bridge、tabBar manifest/runtime config、TabBar shell 渲染/点击、`switchTab` 缓存/无副作用切换、App host lifecycle）。
 - 已验证 Android 构建：使用 Zulu 17 执行 `./gradlew :framework:testDebugUnitTest :app:assembleDebug` 通过。
 - 尚未验证：debug APK 安装、设备或模拟器的错误日志定位、热更新、性能指标和多页面返回流程。

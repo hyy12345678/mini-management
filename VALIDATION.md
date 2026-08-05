@@ -15,6 +15,7 @@ Automated build and unit-test success does not complete these checks. Record dev
 
 ### Existing Runtime and Renderer
 
+- [ ] Verify the index page renders its WXML `component:tap-summary` token and updates the summary when list items are tapped.
 - [ ] Verify index -> second -> back preserves index data and lifecycle ordering.
 - [ ] Verify `bindtap`, `catchtap`, `bindlongtap`, and `catchlongtap` on a physical device without duplicate click or text-selection behavior.
 - [ ] Inspect a deliberate V8 and renderer error in Logcat; confirm source and line information are useful.
