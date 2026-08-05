@@ -16,8 +16,8 @@ Record decisions here only when they define a contract or dependency between `mi
 
 **Status:** Accepted on 2026-08-05
 
-The compiler validates `app.json.tabBar`, the Android host independently validates tab routes, and the V8 runtime implements cached `mini.router.switchTab({ url })` before a visual native or WebView TabBar exists.
+The compiler validates `app.json.tabBar`, the Android host independently validates tab routes, and the V8 runtime implements cached `mini.router.switchTab({ url })` before a visual TabBar exists. The first visual implementation is a WebView shell rendered by the V8 runtime.
 
 **Rationale:** Route validation, lifecycle semantics, cache behavior, and transaction atomicity are platform contracts. They can be tested without committing to a renderer-specific navigation UI.
 
-**Consequences:** A visual TabBar remains deferred. It must consume the existing manifest snapshot and selected-tab semantics instead of redefining routing behavior.
+**Consequences:** Native TabBar rendering remains deferred. It must consume the existing manifest snapshot and selected-tab semantics instead of redefining routing behavior.

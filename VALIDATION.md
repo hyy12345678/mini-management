@@ -6,7 +6,7 @@ Automated build and unit-test success does not complete these checks. Record dev
 
 ### Router and TabBar
 
-- [ ] Configure at least two pages in `mini-compiler/app.json.tabBar.list`, rebuild assets, and install the debug APK.
+- [ ] Install the debug APK built from the existing two-tab `mini-compiler/app.json.tabBar.list` demo.
 - [ ] Switch from the entry tab to an unvisited tab: verify `onLoad`, `onShow`, render, and `onReady` order.
 - [ ] Navigate from a tab to a detail page, then select another tab: verify detail `onUnload` runs and the former tab receives `onHide`.
 - [ ] Return to a cached tab: verify data and component instance state remain, `onLoad` does not run again, and `onShow` renders the preserved state.

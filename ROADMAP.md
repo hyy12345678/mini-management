@@ -8,8 +8,8 @@
 
 - 两个项目已连通为一条可运行的 WebView 渲染链路：WXML/WXSS/页面 JS 经 `mini-compiler` 打包并同步到 Android assets，V8 执行业务逻辑，WebView 负责 HTML、CSS 与增量 patch 渲染。
 - 当前实现仍是原型阶段。Phase 1 已基本完成；Phase 2 已具备 VNode、keyed diff、App 与 runtime-only Component，WXML 组件标签仍未实现；Phase 3 已覆盖常用 WXML/WXSS 编译链路，仍待设备 DevTools 验收；Phase 4 未开始；Phase 5 已具备事务化路由、TabBar 路由缓存、storage/request/UI/device/network API。
-- `npm run build` 已验证成功：生成 `app-service.js`、`app.css`、`app.json` 和 2 个页面脚本，并同步到 `MiniFramework/app/src/main/assets/app/`。生成的 manifest 已包含实际选定的 `entryPage`。
-- `npm test` 目前有 58 项 Node 内置测试，覆盖 WXML/WXSS、bundle、JS runtime，以及基于 jsdom 执行真实 `renderer.html` 的 DOM 回归（HTML、CSS、keyed move、事件与 longtap 取消）；手工设备验证仍待统一执行。PostCSS WXSS 流水线、受限 `@import` 和 SourceMap 产物已实现，DevTools 映射仍待手工确认。
+- `npm run build` 已验证成功：生成 `app-service.js`、`app.css`、`app.json` 和 3 个页面脚本，并同步到 `MiniFramework/app/src/main/assets/app/`。demo 将 index/second 配置为 tab，并以 detail 验证 transient stack。
+- `npm test` 目前有 59 项 Node 内置测试，覆盖 WXML/WXSS、bundle、JS runtime，以及基于 jsdom 执行真实 `renderer.html` 的 DOM 回归（HTML、CSS、keyed move、事件与 longtap 取消）；手工设备验证仍待统一执行。PostCSS WXSS 流水线、受限 `@import` 和 SourceMap 产物已实现，DevTools 映射仍待手工确认。
 
 ## 已实现能力
 
@@ -39,7 +39,7 @@
 **尚未完成或需修正**:
 
 - ◐ App 与 runtime-only Component、properties、observers 和组件生命周期已实现；WXML 组件标签、slots/template 与自定义事件仍待设计。
-- ✅ `getCurrentPages()` 返回当前可见 route/options 栈快照；路由参数、`reLaunch` 与无界面 `switchTab` 已实现。转场动画与视觉 TabBar 仍未实现。
+- ✅ `getCurrentPages()` 返回当前可见 route/options 栈快照；路由参数、`reLaunch`、缓存式 `switchTab` 与 WebView TabBar shell 已实现。转场动画仍未实现。
 - ◐ Diff 在新旧 sibling key 均唯一时使用 keyed move；重复或缺失 key 保持 index diff。
 - ✅ `framework.js` 已移除 `render()` 返回 HTML 字符串的 Phase 1 fallback。
 
@@ -84,7 +84,7 @@
 - ✅ `mini.callAPI('navigation', 'navigateTo', { page })` 与 `navigateBack` 可由 `NavigationHandler` 处理；Native 最多维护 10 个已推入页面并在返回时恢复前页状态。
 - ✅ `reLaunch`、参数传递与 `switchTab` 已实现；`switchTab` 按 TabBar 配置校验、缓存已访问 tab、丢弃 detail 栈，并在同 tab 选择时保持无副作用。
 - ✅ 已建立统一 Promise API module 契约；已实现 storage、request、Toast 与 loading UI API。
-- ✅ 已实现 `mini.device.getSystemInfo()` / `getScreenInfo()`、`mini.network.getStatus()` / 状态订阅，以及 `mini.router.getTabBar()`、`isTabPage()`、`switchTab()`；视觉 TabBar UI 仍未实现。
+- ✅ 已实现 `mini.device.getSystemInfo()` / `getScreenInfo()`、`mini.network.getStatus()` / 状态订阅，以及 `mini.router.getTabBar()`、`isTabPage()`、`switchTab()`；WebView TabBar shell 根据 manifest 渲染，Native TabBar 仍未实现。
 - ⬜ 尚无 V8 API 权限白名单或对 `eval` / `Function` / `Proxy` 的沙箱限制。
 - ⬜ 尚无启动、内存、FPS、长列表或 Monkey 稳定性验证。
 
@@ -160,15 +160,15 @@
 	 - `navigateBack({ delta })` 已支持正整数 delta：Native 在栈深不足时不改变状态，JS 对中间页逐层执行 `onUnload`，仅对最终恢复页执行 `onShow` 与重绘。
 	 - `onShow` 不重复 `onLoad`、`onUnload` 一次性调用、三层栈返回两层和 evaluate abort 已有 VM 回归。
 
-3. ✅ 已增加 `reLaunch` 与无界面 `switchTab`。
+3. ✅ 已增加 `reLaunch`、缓存式 `switchTab` 与 WebView TabBar shell。
 	 - `reLaunch({ page, options })` 在目标 script 可读取后才清空 Native 栈；JS 依次对当前页和旧栈执行 `onUnload`，再初始化目标页并将 options 传给 `onLoad`。
 	 - VM 回归已覆盖旧栈清空、unload 顺序、replacement route/options 与最终单页 stack。
 	 - 编译器会校验并透传可选 `app.json.tabBar`：`list` 必须引用唯一的已声明页面，生成 manifest 保留标准颜色、位置与图标字段；Android 在 entry 事务前投递配置，runtime 可通过 `mini.router.getTabBar()` 读取不可变快照。
 	 - ✅ `MiniFramework/docs/tabbar-router-contract.md` 定义并已落实 tab 页面缓存、detail 栈清理、生命周期、`getCurrentPages()` 可见性和事务失败回滚。`mini.router.switchTab({ url })` 拒绝 query 和非 tab 路由；首次目标使用导航事务，缓存目标恢复已有 Page/Component/data，同 tab 为成功 no-op。
-	 - Android 同时维护私有 tab 路由表与已激活 tab 集合，桥接层对畸形 query-free 路由返回 `-400`、非 tab 返回 `-404`；视觉 TabBar UI 仍待后续独立实现。
+	 - Android 同时维护私有 tab 路由表与已激活 tab 集合，桥接层对畸形 query-free 路由返回 `-400`、非 tab 返回 `-404`。runtime 会将选中 tab 页包裹为 WebView TabBar shell，并消费 manifest 的 `text`、`color`、`selectedColor`、`backgroundColor` 与 `position`；Native TabBar 仍待后续独立实现。
 
 4. ◐ 自动化已覆盖栈规则、Tab 缓存、入口 route 与 evaluate abort，仍待设备验收。
-	 - VM 测试已覆盖事务 commit/abort、脚本未注册 `Page`、push/pop delta、reLaunch、`switchTab` 首次/缓存/no-op、参数、生命周期顺序与 `getCurrentPages` 快照；资源缺失由 Native 读取失败路径拒绝。
+	 - VM 测试已覆盖事务 commit/abort、脚本未注册 `Page`、push/pop delta、reLaunch、`switchTab` 首次/缓存/no-op、TabBar shell 渲染与点击、参数、生命周期顺序与 `getCurrentPages` 快照；资源缺失由 Native 读取失败路径拒绝。
 	 - Java 层已抽出纯 `NavigationStack` 与 `TabRouteRegistry`，覆盖入口页计数、10 页上限、非法 delta 不部分变更、reLaunch reset 和 Tab 路径规范化。
 	 - 模拟器验证三层页面、返回两次、reLaunch 后返回失败，以及参数展示。
 
@@ -246,7 +246,7 @@
 ## 当前验收基线
 
 - 可重复运行：在 `mini-compiler/` 下执行 `npm run build`。
-- 已验证产物：3 个应用级文件 + 2 个页面脚本同步至 Android assets。
-- 已验证测试：`npm test` 58/58 通过（编译器 + framework runtime + renderer 静态契约 + jsdom DOM 回归，覆盖 HTML/CSS、六类 patch、keyed move、冒泡/catch、dataset、longtap click 抑制、复杂 WXSS scope 与受限 import、storage/request/UI/device/network/router bridge、tabBar manifest/runtime config、`switchTab` 缓存/无副作用切换、App host lifecycle）。
+- 已验证产物：3 个应用级文件 + 3 个页面脚本同步至 Android assets。
+- 已验证测试：`npm test` 59/59 通过（编译器 + framework runtime + renderer 静态契约 + jsdom DOM 回归，覆盖 HTML/CSS、六类 patch、keyed move、冒泡/catch、dataset、longtap click 抑制、复杂 WXSS scope 与受限 import、storage/request/UI/device/network/router bridge、tabBar manifest/runtime config、TabBar shell 渲染/点击、`switchTab` 缓存/无副作用切换、App host lifecycle）。
 - 已验证 Android 构建：使用 Zulu 17 执行 `./gradlew :framework:testDebugUnitTest :app:assembleDebug` 通过。
 - 尚未验证：debug APK 安装、设备或模拟器的错误日志定位、热更新、性能指标和多页面返回流程。
